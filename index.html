@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💰 คำนวณค่าล่วงเวลา OT</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <h1>💰 OT Calculator</h1>
+            <p class="subtitle">คำนวณค่าล่วงเวลาง่าย ๆ</p>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="dashboard">
+                <span class="tab-icon">📊</span>
+                <span class="tab-label">Dashboard</span>
+            </button>
+            <button class="tab-btn" data-tab="record">
+                <span class="tab-icon">✏️</span>
+                <span class="tab-label">บันทึก OT</span>
+            </button>
+            <button class="tab-btn" data-tab="settings">
+                <span class="tab-icon">⚙️</span>
+                <span class="tab-label">ตั้งค่า</span>
+            </button>
+        </nav>
+
+        <!-- Tab Content: Dashboard -->
+        <section id="dashboard" class="tab-content active">
+            <div class="summary-card">
+                <div class="summary-header">
+                    <h2>ยอดเงิน OT รวม</h2>
+                    <span class="summary-period" id="summary-period">ทั้งหมด</span>
+                </div>
+                <div class="summary-amount" id="total-amount">฿0.00</div>
+                <div class="summary-stats">
+                    <div class="stat-item">
+                        <span class="stat-value" id="total-hours">0</span>
+                        <span class="stat-label">ชั่วโมง OT</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="total-days">0</span>
+                        <span class="stat-label">วันที่ทำ OT</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="avg-per-day">฿0</span>
+                        <span class="stat-label">เฉลี่ย/วัน</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter -->
+            <div class="filter-bar">
+                <label>กรองเดือน:</label>
+                <input type="month" id="filter-month">
+                <button class="btn btn-sm btn-outline" id="clear-filter">ล้างตัวกรอง</button>
+            </div>
+
+            <!-- OT List -->
+            <div class="ot-list" id="ot-list">
+                <div class="empty-state" id="empty-state">
+                    <span class="empty-icon">📋</span>
+                    <p>ยังไม่มีรายการ OT</p>
+                    <p class="empty-hint">กดปุ่ม "บันทึก OT" เพื่อเริ่มต้น</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab Content: Record OT -->
+        <section id="record" class="tab-content">
+            <div class="form-card">
+                <h2>✏️ บันทึก OT</h2>
+                <form id="ot-form">
+                    <div class="form-group">
+                        <label for="ot-date">📅 วันที่</label>
+                        <input type="date" id="ot-date" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ot-type">🏷️ ประเภท OT</label>
+                        <div class="ot-type-selector">
+                            <label class="type-option">
+                                <input type="radio" name="ot-type" value="1.5" checked>
+                                <span class="type-card">
+                                    <span class="type-multiplier">1.5x</span>
+                                    <span class="type-name">วันธรรมดา</span>
+                                </span>
+                            </label>
+                            <label class="type-option">
+                                <input type="radio" name="ot-type" value="2">
+                                <span class="type-card">
+                                    <span class="type-multiplier">2x</span>
+                                    <span class="type-name">วันหยุด</span>
+                                </span>
+                            </label>
+                            <label class="type-option">
+                                <input type="radio" name="ot-type" value="3">
+                                <span class="type-card">
+                                    <span class="type-multiplier">3x</span>
+                                    <span class="type-name">วันหยุดนักขัตฤกษ์</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ot-hours">⏰ จำนวนชั่วโมง</label>
+                        <input type="number" id="ot-hours"
+                               min="0.5" max="24" step="0.5"
+                               placeholder="เช่น 3" required>
+                    </div>
+
+                    <!-- Live Preview -->
+                    <div class="preview-box" id="preview-box">
+                        <div class="preview-label">เงิน OT โดยประมาณ:</div>
+                        <div class="preview-amount" id="preview-amount">฿0.00</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">
+                        💾 บันทึกรายการ
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Tab Content: Settings -->
+        <section id="settings" class="tab-content">
+            <div class="form-card">
+                <h2>⚙️ ตั้งค่า</h2>
+                <form id="settings-form">
+                    <div class="form-group">
+                        <label for="salary">💵 เงินเดือน (บาท/เดือน)</label>
+                        <input type="number" id="salary"
+                               min="0" step="100"
+                               placeholder="เช่น 25000" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="daily-hours">⏱️ ชั่วโมงทำงานปกติ (ชั่วโมง/วัน)</label>
+                        <input type="number" id="daily-hours"
+                               min="1" max="24" step="0.5"
+                               placeholder="เช่น 8" required>
+                    </div>
+
+                    <!-- Rate Preview -->
+                    <div class="rate-preview" id="rate-preview">
+                        <div class="rate-item">
+                            <span class="rate-label">เรทต่อชั่วโมง:</span>
+                            <span class="rate-value" id="hourly-rate">-</span>
+                        </div>
+                        <div class="rate-item">
+                            <span class="rate-label">1.5x ต่อชั่วโมง:</span>
+                            <span class="rate-value" id="rate-15">-</span>
+                        </div>
+                        <div class="rate-item">
+                            <span class="rate-label">2x ต่อชั่วโมง:</span>
+                            <span class="rate-value" id="rate-20">-</span>
+                        </div>
+                        <div class="rate-item">
+                            <span class="rate-label">3x ต่อชั่วโมง:</span>
+                            <span class="rate-value" id="rate-30">-</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">
+                        💾 บันทึกการตั้งค่า
+                    </button>
+                </form>
+            </div>
+
+            <!-- Danger Zone -->
+            <div class="danger-zone">
+                <h3>⚠️ โอนาติ</h3>
+                <button class="btn btn-danger btn-block" id="clear-all-data">
+                    🗑️ ลบข้อมูลทั้งหมด
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <span class="toast-icon" id="toast-icon">✅</span>
+        <span class="toast-message" id="toast-message">บันทึกสำเร็จ</span>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal">
+            <h3>🗑️ ลบรายการ</h3>
+            <p>คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้?</p>
+            <div class="modal-actions">
+                <button class="btn btn-outline" id="cancel-delete">ยกเลิก</button>
+                <button class="btn btn-danger" id="confirm-delete">ลบ</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/storage.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

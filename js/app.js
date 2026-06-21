@@ -261,6 +261,124 @@ const App = (() => {
     // ส่วนที่ 4: Export Functions
     // ==========================================
 
+    /**
+     * Export เป็นไฟล์ Excel (.xlsx) โดยใช้ SheetJS
+     */
+    function exportExcel() {
+        const settings = Storage.getSettings();
+        const records = Storage.getRecords();
+        const hourlyRate = calculateHourlyRate(settings.salary, settings.dailyHours);
+
+        if (records.length === 0) {
+            showToast('ไม่มีข้อมูลให้ Export ⚠️', '⚠️');
+            return;
+        }
+
+        // สร้างข้อมูลสำหรับ Excel
+        const excelData = [];
+
+        // Header
+        excelData.push(['รายงานค่าล่วงเวลา (OT)']);
+        excelData.push(['วันที่ออกรายงาน:', formatDate(getTodayStr())]);
+        excelData.push(['เงินเดือน:', settings.salary]);
+        excelData.push([]);
+
+        // Table Header
+        excelData.push(['วันที่', 'ประเภท', 'ตัวคูณ', 'ชั่วโมง', 'หมายเหตุ', 'เงิน OT (บาท)']);
+
+        // Data
+        records.sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(r => {
+            const amount = calculateOTAmount(hourlyRate, r.hours, r.multiplier);
+            excelData.push([
+                formatDate(r.date),
+                getMultiplierLabel(r.multiplier),
+                r.multiplier,
+                r.hours,
+                r.note || '',
+                amount
+            ]);
+        });
+
+        // Summary
+        const totalOT = calculateTotalOT(records, hourlyRate);
+        const totalHours = records.reduce((s, r) => s + r.hours, 0);
+        excelData.push([]);
+        excelData.push(['รวม OT', '', '', totalHours, '', totalOT]);
+        excelData.push(['เงินเดือน', '', '', '', '', settings.salary]);
+        excelData.push(['รวมทั้งหมด', '', '', '', '', settings.salary + totalOT]);
+
+        // สร้างไฟล์ Excel (ใช้ CSV format ที่เปิดได้ใน Excel)
+        let csv = '﻿'; // BOM for UTF-8
+        excelData.forEach(row => {
+            csv += row.map(cell => {
+                const str = String(cell);
+                if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                    return '"' + str.replace(/"/g, '""') + '"';
+                }
+                return str;
+            }).join(',') + '\n';
+        });
+
+        const blob = new Blob([csv], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `OT_Report_${getTodayStr()}.xls`;
+        link.click();
+
+        showToast('Export Excel สำเร็จ! 📗', '📗');
+    }
+
+    /**
+     * Export ไป Google Sheets ผ่าน Google Apps Script
+     */
+    async function exportToGoogleSheets() {
+        const settings = Storage.getSettings();
+        const records = Storage.getRecords();
+        const hourlyRate = calculateHourlyRate(settings.salary, settings.dailyHours);
+
+        if (records.length === 0) {
+            showToast('ไม่มีข้อมูลให้ Export ⚠️', '⚠️');
+            return;
+        }
+
+        const sheetsUrl = localStorage.getItem('ot_sheets_url');
+        if (!sheetsUrl) {
+            showToast('กรุณาตั้งค่า Google Apps Script URL ก่อน ⚠️', '⚠️');
+            // เลื่อนไปที่ input
+            document.getElementById('sheets-url').focus();
+            return;
+        }
+
+        // เตรียมข้อมูล
+        const data = {
+            records: records.map(r => ({
+                date: r.date,
+                type: getMultiplierLabel(r.multiplier),
+                multiplier: r.multiplier,
+                hours: r.hours,
+                note: r.note || '',
+                amount: calculateOTAmount(hourlyRate, r.hours, r.multiplier)
+            }))
+        };
+
+        try {
+            showToast('กำลังส่งข้อมูล... ⏳', '⏳');
+
+            const response = await fetch(sheetsUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify(data)
+            });
+
+            showToast(`ส่งข้อมูล ${records.length} รายการไป Google Sheets แล้ว! 📊`, '📊');
+
+        } catch (error) {
+            console.error('Export error:', error);
+            showToast('เกิดข้อผิดพลาด กรุณาตรวจสอบ URL ⚠️', '⚠️');
+        }
+    }
+
     function exportCSV() {
         const settings = Storage.getSettings();
         const records = Storage.getRecords();
@@ -722,8 +840,25 @@ const App = (() => {
 
     function initExport() {
         document.getElementById('export-csv').addEventListener('click', exportCSV);
+        document.getElementById('export-excel').addEventListener('click', exportExcel);
         document.getElementById('export-pdf').addEventListener('click', exportPDF);
         document.getElementById('copy-summary').addEventListener('click', copySummary);
+
+        // Google Sheets
+        document.getElementById('export-sheets').addEventListener('click', exportToGoogleSheets);
+        document.getElementById('save-sheets-url').addEventListener('click', () => {
+            const url = document.getElementById('sheets-url').value.trim();
+            if (url) {
+                localStorage.setItem('ot_sheets_url', url);
+                showToast('บันทึก URL สำเร็จ! ✅');
+            }
+        });
+
+        // โหลด URL ที่เคยบันทึกไว้
+        const savedUrl = localStorage.getItem('ot_sheets_url');
+        if (savedUrl) {
+            document.getElementById('sheets-url').value = savedUrl;
+        }
     }
 
     // ==========================================

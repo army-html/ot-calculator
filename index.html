@@ -88,8 +88,22 @@
             <!-- Export Buttons -->
             <div class="export-bar">
                 <button class="btn btn-sm btn-outline" id="export-csv">📄 CSV</button>
+                <button class="btn btn-sm btn-outline" id="export-excel">📗 Excel</button>
                 <button class="btn btn-sm btn-outline" id="export-pdf">📑 PDF</button>
                 <button class="btn btn-sm btn-outline" id="copy-summary">📋 คัดลอก</button>
+            </div>
+
+            <!-- Google Sheets Export -->
+            <div class="export-sheets-card">
+                <h3>📊 ส่งข้อมูลไป Google Sheets</h3>
+                <p class="export-sheets-desc">กรอก URL ของ Google Apps Script เพื่อส่งข้อมูลอัตโนมัติ</p>
+                <div class="sheets-input-group">
+                    <input type="url" id="sheets-url" placeholder="https://script.google.com/macros/s/...">
+                    <button class="btn btn-sm btn-primary" id="save-sheets-url">💾</button>
+                </div>
+                <button class="btn btn-primary btn-block" id="export-sheets" style="margin-top: 12px;">
+                    📤 ส่งข้อมูลไป Google Sheets
+                </button>
             </div>
 
             <!-- Filter -->

@@ -1,6 +1,6 @@
 /**
- * OT Calculator - Main Application Logic
- * ฟังก์ชันคำนวณ + จัดการ UI + Event Handlers
+ * OT Calculator - Main Application Logic v2.0
+ * ฟังก์ชันคำนวณ + จัดการ UI + Charts + Export + Dark Mode
  */
 
 const App = (() => {
@@ -48,6 +48,21 @@ const App = (() => {
         return grouped;
     }
 
+    /**
+     * จัดกลุ่มรายการ OT ตามเดือน
+     */
+    function groupByMonth(records) {
+        const grouped = {};
+        records.forEach(record => {
+            const month = record.date.substring(0, 7); // YYYY-MM
+            if (!grouped[month]) {
+                grouped[month] = [];
+            }
+            grouped[month].push(record);
+        });
+        return grouped;
+    }
+
     // ==========================================
     // ส่วนที่ 2: Utility Functions
     // ==========================================
@@ -70,12 +85,10 @@ const App = (() => {
         return date.toLocaleDateString('th-TH', options);
     }
 
-    function formatShortDate(dateStr) {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString('th-TH', {
-            day: 'numeric',
-            month: 'short'
-        });
+    function formatMonth(monthStr) {
+        const [year, month] = monthStr.split('-');
+        const date = new Date(year, month - 1);
+        return date.toLocaleDateString('th-TH', { year: 'numeric', month: 'long' });
     }
 
     function getTodayStr() {
@@ -105,7 +118,269 @@ const App = (() => {
     }
 
     // ==========================================
-    // ส่วนที่ 3: UI Rendering
+    // ส่วนที่ 3: Charts
+    // ==========================================
+
+    let barChart = null;
+    let doughnutChart = null;
+    let lineChart = null;
+
+    function renderCharts() {
+        const settings = Storage.getSettings();
+        const records = Storage.getRecords();
+        const hourlyRate = calculateHourlyRate(settings.salary, settings.dailyHours);
+
+        // ทำลายกราฟเก่า
+        if (barChart) barChart.destroy();
+        if (doughnutChart) doughnutChart.destroy();
+        if (lineChart) lineChart.destroy();
+
+        // --- Bar Chart: เงิน OT รายเดือน ---
+        const monthlyGrouped = groupByMonth(records);
+        const sortedMonths = Object.keys(monthlyGrouped).sort();
+        const last6Months = sortedMonths.slice(-6);
+
+        const barLabels = last6Months.map(m => formatMonth(m).replace(' ', ' '));
+        const barData = last6Months.map(month => {
+            return calculateTotalOT(monthlyGrouped[month], hourlyRate);
+        });
+
+        const barCtx = document.getElementById('barChart');
+        if (barCtx) {
+            barChart = new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: barLabels.length ? barLabels : ['ไม่มีข้อมูล'],
+                    datasets: [{
+                        label: 'เงิน OT (บาท)',
+                        data: barData.length ? barData : [0],
+                        backgroundColor: 'rgba(99, 102, 241, 0.7)',
+                        borderColor: 'rgba(99, 102, 241, 1)',
+                        borderWidth: 1,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: value => '฿' + value.toLocaleString()
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Doughnut Chart: สัดส่วนประเภท OT ---
+        const type15 = records.filter(r => r.multiplier === 1.5);
+        const type20 = records.filter(r => r.multiplier === 2);
+        const type30 = records.filter(r => r.multiplier === 3);
+
+        const doughnutCtx = document.getElementById('doughnutChart');
+        if (doughnutCtx) {
+            doughnutChart = new Chart(doughnutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['1.5x วันธรรมดา', '2x วันหยุด', '3x วันหยุดนักขัตฤกษ์'],
+                    datasets: [{
+                        data: [
+                            type15.reduce((s, r) => s + r.hours, 0),
+                            type20.reduce((s, r) => s + r.hours, 0),
+                            type30.reduce((s, r) => s + r.hours, 0)
+                        ],
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(219, 39, 119, 0.8)'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15 }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Line Chart: ชั่วโมง OT รายเดือน ---
+        const lineData = last6Months.map(month => {
+            return monthlyGrouped[month].reduce((sum, r) => sum + r.hours, 0);
+        });
+
+        const lineCtx = document.getElementById('lineChart');
+        if (lineCtx) {
+            lineChart = new Chart(lineCtx, {
+                type: 'line',
+                data: {
+                    labels: barLabels.length ? barLabels : ['ไม่มีข้อมูล'],
+                    datasets: [{
+                        label: 'ชั่วโมง OT',
+                        data: lineData.length ? lineData : [0],
+                        borderColor: 'rgba(16, 185, 129, 1)',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 5,
+                        pointBackgroundColor: 'rgba(16, 185, 129, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: value => value + ' ชม.'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    // ==========================================
+    // ส่วนที่ 4: Export Functions
+    // ==========================================
+
+    function exportCSV() {
+        const settings = Storage.getSettings();
+        const records = Storage.getRecords();
+        const hourlyRate = calculateHourlyRate(settings.salary, settings.dailyHours);
+
+        if (records.length === 0) {
+            showToast('ไม่มีข้อมูลให้ Export ⚠️', '⚠️');
+            return;
+        }
+
+        let csv = '﻿'; // BOM for UTF-8
+        csv += 'วันที่,ประเภท,ตัวคูณ,ชั่วโมง,หมายเหตุ,เงิน OT (บาท)\n';
+
+        records.sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(r => {
+            const amount = calculateOTAmount(hourlyRate, r.hours, r.multiplier);
+            csv += `${r.date},${getMultiplierLabel(r.multiplier)},${r.multiplier},${r.hours},"${r.note || ''}",${amount.toFixed(2)}\n`;
+        });
+
+        const total = calculateTotalOT(records, hourlyRate);
+        csv += `\nรวมทั้งหมด,,,,,${total.toFixed(2)}\n`;
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `OT_Report_${getTodayStr()}.csv`;
+        link.click();
+
+        showToast('Export CSV สำเร็จ! 📄', '📄');
+    }
+
+    function exportPDF() {
+        const settings = Storage.getSettings();
+        const records = Storage.getRecords();
+        const hourlyRate = calculateHourlyRate(settings.salary, settings.dailyHours);
+
+        if (records.length === 0) {
+            showToast('ไม่มีข้อมูลให้ Export ⚠️', '⚠️');
+            return;
+        }
+
+        const totalOT = calculateTotalOT(records, hourlyRate);
+        const grandTotal = settings.salary + totalOT;
+
+        let html = `
+        <!DOCTYPE html>
+        <html><head><meta charset="utf-8">
+        <title>รายงาน OT</title>
+        <style>
+            body { font-family: 'Sarabun', sans-serif; padding: 20px; }
+            h1 { text-align: center; }
+            table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+            th { background: #6366f1; color: white; }
+            .total { font-weight: bold; background: #f0fdf4; }
+            .summary { margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 8px; }
+        </style></head><body>
+        <h1>📊 รายงานค่าล่วงเวลา (OT)</h1>
+        <p>วันที่ออกรายงาน: ${formatDate(getTodayStr())}</p>
+        <table>
+            <tr><th>วันที่</th><th>ประเภท</th><th>ชั่วโมง</th><th>หมายเหตุ</th><th>เงิน OT</th></tr>`;
+
+        records.sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(r => {
+            const amount = calculateOTAmount(hourlyRate, r.hours, r.multiplier);
+            html += `<tr>
+                <td>${formatDate(r.date)}</td>
+                <td>${getMultiplierLabel(r.multiplier)} (${r.multiplier}x)</td>
+                <td>${r.hours}</td>
+                <td>${r.note || '-'}</td>
+                <td>฿${amount.toFixed(2)}</td>
+            </tr>`;
+        });
+
+        html += `
+            <tr class="total"><td colspan="4">รวม OT</td><td>฿${totalOT.toFixed(2)}</td></tr>
+        </table>
+        <div class="summary">
+            <p><strong>เงินเดือน:</strong> ฿${settings.salary.toLocaleString()}</p>
+            <p><strong>ค่า OT รวม:</strong> ฿${totalOT.toFixed(2)}</p>
+            <p><strong>รวมทั้งหมด:</strong> ฿${grandTotal.toFixed(2)}</p>
+        </div>
+        </body></html>`;
+
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(html);
+        printWindow.document.close();
+        setTimeout(() => printWindow.print(), 500);
+
+        showToast('เปิดหน้า Print แล้ว 📑', '📑');
+    }
+
+    function copySummary() {
+        const settings = Storage.getSettings();
+        const records = Storage.getRecords();
+        const hourlyRate = calculateHourlyRate(settings.salary, settings.dailyHours);
+
+        if (records.length === 0) {
+            showToast('ไม่มีข้อมูลให้คัดลอก ⚠️', '⚠️');
+            return;
+        }
+
+        const totalOT = calculateTotalOT(records, hourlyRate);
+        const totalHours = records.reduce((s, r) => s + r.hours, 0);
+        const grandTotal = settings.salary + totalOT;
+
+        const text = `📊 สรุปค่า OT
+💰 เงินเดือน: ฿${settings.salary.toLocaleString()}
+📈 ค่า OT รวม: ฿${totalOT.toFixed(2)}
+⏱️ ชั่วโมง OT: ${totalHours} ชม.
+💰 รวมทั้งหมด: ฿${grandTotal.toFixed(2)}
+📅 จำนวนรายการ: ${records.length} รายการ`;
+
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('คัดลอกสำเร็จ! 📋', '📋');
+        }).catch(() => {
+            showToast('ไม่สามารถคัดลอกได้ ⚠️', '⚠️');
+        });
+    }
+
+    // ==========================================
+    // ส่วนที่ 5: UI Rendering
     // ==========================================
 
     function renderDashboard(filterMonth = null) {
@@ -134,12 +409,14 @@ const App = (() => {
         document.getElementById('total-days').textContent = uniqueDays;
         document.getElementById('avg-per-day').textContent = formatCurrency(avgPerDay);
 
+        // อัปเดต Salary Summary
+        document.getElementById('summary-salary').textContent = formatCurrency(settings.salary);
+        document.getElementById('summary-ot').textContent = formatCurrency(totalAmount);
+        document.getElementById('summary-grand-total').textContent = formatCurrency(settings.salary + totalAmount);
+
         // อัปเดตช่วงเวลา
         if (filterMonth) {
-            const [year, month] = filterMonth.split('-');
-            const date = new Date(year, month - 1);
-            document.getElementById('summary-period').textContent =
-                date.toLocaleDateString('th-TH', { year: 'numeric', month: 'long' });
+            document.getElementById('summary-period').textContent = formatMonth(filterMonth);
         } else {
             document.getElementById('summary-period').textContent = 'ทั้งหมด';
         }
@@ -188,6 +465,7 @@ const App = (() => {
                             </span>
                             <span class="ot-hours">⏱️ ${record.hours} ชม.</span>
                         </div>
+                        ${record.note ? `<div class="ot-note">📝 ${record.note}</div>` : ''}
                     </div>
                     <div class="ot-amount">
                         <div class="amount">${formatCurrency(amount)}</div>
@@ -242,7 +520,32 @@ const App = (() => {
     }
 
     // ==========================================
-    // ส่วนที่ 4: Toast & Modal
+    // ส่วนที่ 6: Dark Mode
+    // ==========================================
+
+    function initTheme() {
+        const theme = Storage.getTheme();
+        document.documentElement.setAttribute('data-theme', theme);
+        updateThemeIcon(theme);
+    }
+
+    function toggleTheme() {
+        const current = Storage.getTheme();
+        const next = current === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', next);
+        Storage.saveTheme(next);
+        updateThemeIcon(next);
+    }
+
+    function updateThemeIcon(theme) {
+        const btn = document.getElementById('theme-toggle');
+        if (btn) {
+            btn.textContent = theme === 'light' ? '🌙' : '☀️';
+        }
+    }
+
+    // ==========================================
+    // ส่วนที่ 7: Toast & Modal
     // ==========================================
 
     function showToast(message, icon = '✅') {
@@ -266,24 +569,50 @@ const App = (() => {
     }
 
     // ==========================================
-    // ส่วนที่ 5: Event Handlers & Init
+    // ส่วนที่ 8: PWA
+    // ==========================================
+
+    let deferredPrompt = null;
+
+    function initPWA() {
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = true;
+            const banner = document.getElementById('pwa-banner');
+            if (banner) banner.classList.add('show');
+        });
+
+        document.getElementById('pwa-install-btn')?.addEventListener('click', () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt = false;
+            }
+            document.getElementById('pwa-banner')?.classList.remove('show');
+        });
+
+        document.getElementById('pwa-close-btn')?.addEventListener('click', () => {
+            document.getElementById('pwa-banner')?.classList.remove('show');
+        });
+    }
+
+    // ==========================================
+    // ส่วนที่ 9: Event Handlers & Init
     // ==========================================
 
     function initTabs() {
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                // Update buttons
                 document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
 
-                // Update content
                 const tabId = btn.dataset.tab;
                 document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
                 document.getElementById(tabId).classList.add('active');
 
-                // Refresh data
                 if (tabId === 'dashboard') {
                     renderDashboard();
+                } else if (tabId === 'charts') {
+                    renderCharts();
                 } else if (tabId === 'settings') {
                     renderSettings();
                 }
@@ -296,7 +625,6 @@ const App = (() => {
         const salaryInput = document.getElementById('salary');
         const hoursInput = document.getElementById('daily-hours');
 
-        // Live preview เมื่อพิมพ์
         salaryInput.addEventListener('input', updateRatePreview);
         hoursInput.addEventListener('input', updateRatePreview);
 
@@ -315,10 +643,8 @@ const App = (() => {
         const dateInput = document.getElementById('ot-date');
         const hoursInput = document.getElementById('ot-hours');
 
-        // ตั้งค่าวันที่เป็นวันนี้
         dateInput.value = getTodayStr();
 
-        // Live preview
         hoursInput.addEventListener('input', updatePreview);
         document.querySelectorAll('input[name="ot-type"]').forEach(radio => {
             radio.addEventListener('change', updatePreview);
@@ -330,7 +656,6 @@ const App = (() => {
             const settings = Storage.getSettings();
             if (!settings.salary || settings.salary <= 0) {
                 showToast('กรุณาตั้งค่าเงินเดือนก่อน ⚠️', '⚠️');
-                // เปลี่ยนไปแท็บตั้งค่า
                 document.querySelector('[data-tab="settings"]').click();
                 return;
             }
@@ -338,14 +663,15 @@ const App = (() => {
             const record = {
                 date: dateInput.value,
                 hours: parseFloat(hoursInput.value),
-                multiplier: parseFloat(document.querySelector('input[name="ot-type"]:checked').value)
+                multiplier: parseFloat(document.querySelector('input[name="ot-type"]:checked').value),
+                note: document.getElementById('ot-note').value.trim()
             };
 
             Storage.addRecord(record);
             showToast('บันทึก OT สำเร็จ! 💾');
 
-            // รีเซ็ตฟอร์ม
             hoursInput.value = '';
+            document.getElementById('ot-note').value = '';
             document.getElementById('preview-amount').textContent = '฿0.00';
         });
     }
@@ -354,7 +680,6 @@ const App = (() => {
         const filterInput = document.getElementById('filter-month');
         const clearBtn = document.getElementById('clear-filter');
 
-        // ตั้งค่าเดือนปัจจุบัน
         filterInput.value = getMonthStr();
 
         filterInput.addEventListener('change', () => {
@@ -379,7 +704,6 @@ const App = (() => {
             hideDeleteModal();
         });
 
-        // ปิด modal เมื่อคลิกข้างนอก
         document.getElementById('delete-modal').addEventListener('click', (e) => {
             if (e.target.id === 'delete-modal') hideDeleteModal();
         });
@@ -396,33 +720,39 @@ const App = (() => {
         });
     }
 
+    function initExport() {
+        document.getElementById('export-csv').addEventListener('click', exportCSV);
+        document.getElementById('export-pdf').addEventListener('click', exportPDF);
+        document.getElementById('copy-summary').addEventListener('click', copySummary);
+    }
+
     // ==========================================
-    // ส่วนที่ 6: Bootstrap
+    // ส่วนที่ 10: Bootstrap
     // ==========================================
 
     function init() {
+        initTheme();
         initTabs();
         initSettingsForm();
         initOTForm();
         initFilters();
         initDeleteModal();
         initClearAll();
+        initExport();
+        initPWA();
 
-        // เรนเดอร์ครั้งแรก
         renderDashboard();
         renderSettings();
 
-        console.log('🚀 OT Calculator initialized!');
+        console.log('🚀 OT Calculator v2.0 initialized!');
     }
 
-    // เริ่มต้นเมื่อ DOM พร้อม
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
     }
 
-    // Public API (สำหรับ debug ผ่าน console)
     return {
         calculateHourlyRate,
         calculateOTAmount,

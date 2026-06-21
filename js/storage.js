@@ -1,12 +1,13 @@
 /**
- * OT Calculator - Storage Module
+ * OT Calculator - Storage Module v2.0
  * จัดการการบันทึก/อ่านข้อมูลจาก LocalStorage
  */
 
 const Storage = (() => {
     const KEYS = {
         SETTINGS: 'ot_calculator_settings',
-        RECORDS: 'ot_calculator_records'
+        RECORDS: 'ot_calculator_records',
+        THEME: 'ot_calculator_theme'
     };
 
     // --- Settings ---
@@ -45,6 +46,7 @@ const Storage = (() => {
         const records = getRecords();
         records.push({
             id: Date.now().toString(36) + Math.random().toString(36).substr(2, 5),
+            note: '',
             ...record,
             createdAt: new Date().toISOString()
         });
@@ -64,6 +66,15 @@ const Storage = (() => {
         localStorage.removeItem(KEYS.RECORDS);
     }
 
+    // --- Theme ---
+    function getTheme() {
+        return localStorage.getItem(KEYS.THEME) || 'light';
+    }
+
+    function saveTheme(theme) {
+        localStorage.setItem(KEYS.THEME, theme);
+    }
+
     // Public API
     return {
         getSettings,
@@ -71,6 +82,8 @@ const Storage = (() => {
         getRecords,
         addRecord,
         deleteRecord,
-        clearAllData
+        clearAllData,
+        getTheme,
+        saveTheme
     };
 })();

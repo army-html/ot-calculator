@@ -1,0 +1,17 @@
+{
+    "name": "OT Calculator - คำนวณค่าล่วงเวลา",
+    "short_name": "OT Calculator",
+    "description": "แอปพลิเคชันคำนวณค่าล่วงเวลา OT ง่าย ๆ",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "background_color": "#f1f5f9",
+    "theme_color": "#6366f1",
+    "orientation": "portrait-primary",
+    "icons": [
+        {
+            "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💰</text></svg>",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        }
+    ]
+}
